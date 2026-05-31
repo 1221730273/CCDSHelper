@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-electron
+release
+
+app.asar
+app.asar.unpacked
+asar-tmp
+backups
+
+.vscode
+.idea
+
+*.log

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude Code 30+ 斜杠命令全讲解 · 浅白主题</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      /* 浅白色系主色调 */
+      --bg-gradient-start: #ffffff;
+      --bg-gradient-end: #f1f5f9;
+      --card-bg: #ffffff;
+      --surface-hover: #f8fafc;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-light: #e9eef3;
+      --accent-blue: #3b82f6;
+      --accent-blue-dark: #2563eb;
+      --accent-soft-bg: #eff6ff;
+      --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+      --code-bg: #f1f5f9;
+    }
+
+    body {
+      background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+      padding: 32px 0 56px;
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* 卡片与容器通用样式 — 浅白干净 */
+    .hero, .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-light);
+      border-radius: 28px;
+      box-shadow: var(--shadow-md);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .hero {
+      padding: 32px 36px;
+      margin-bottom: 24px;
+      background: linear-gradient(115deg, #ffffff 0%, #fefefe 100%);
+    }
+
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(135deg, #1e2b3c, #2c4f6e);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    /* 目录卡片 */
+    .toc {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin: 10px 0 6px;
+    }
+
+    .toc a {
+      display: block;
+      text-decoration: none;
+      padding: 12px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--border-light);
+      background: var(--surface-hover);
+      color: var(--text-primary);
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      text-align: center;
+      backdrop-filter: blur(2px);
+    }
+
+    .toc a:hover {
+      border-color: var(--accent-blue);
+      background: white;
+      box-shadow: var(--shadow-sm);
+      color: var(--accent-blue-dark);
+      transform: translateY(-1px);
+    }
+
+    /* 命令卡片内部样式 */
+    .card {
+      padding: 28px 32px;
+      margin-top: 24px;
+    }
+
+    h2 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      margin: 0 0 20px 0;
+      letter-spacing: -0.3px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border-light);
+      color: var(--text-primary);
+    }
+
+    .cmd {
+      margin: 20px 0 18px;
+      padding: 16px 20px;
+      border-radius: 24px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border-light);
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      transition: all 0.2s;
+    }
+
+    .cmd:hover {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      min-width: 110px;
+      text-align: center;
+      padding: 6px 14px;
+      border-radius: 40px;
+      background: var(--accent-soft-bg);
+      color: var(--accent-blue-dark);
+      font-weight: 650;
+      font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.2px;
+      border: 1px solid #d9e9ff;
+    }
+
+    .desc {
+      color: var(--text-secondary);
+      font-size: 0.96rem;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .note {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      margin-top: 12px;
+      padding-left: 4px;
+      border-left: 2px solid var(--border-light);
+    }
+
+    code {
+      font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      background: var(--code-bg);
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.85em;
+      color: #0f3b5c;
+      border: 1px solid #e2e8f0;
+    }
+
+    .footer {
+      margin-top: 40px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      background: transparent;
+      padding: 20px 0 10px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    /* 结尾卡片微调 */
+    .card:last-of-type p {
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    @media (max-width: 680px) {
+      .wrap {
+        padding: 0 16px;
+      }
+      .hero, .card {
+        padding: 20px;
+      }
+      .cmd {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .badge {
+        align-self: flex-start;
+      }
+      h2 {
+        font-size: 1.5rem;
+      }
+      .toc a {
+        padding: 8px 12px;
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 头部 hero (已移除元描述和摘要文字) -->
+  <section class="hero">
+    <h1 style="font-size: 24px; text-align: center;">Claude Code 30+ 斜杠命令全讲解</h1>
+    <!-- 原 .meta 和 .summary 已完全删除 -->
+  </section>
+
+  <!-- 一、会话管理 -->
+  <section class="card" id="section-1">
+    <h2>📋 一、会话管理</h2>
+    <div class="cmd"><span class="badge">/clear</span><div class="desc">清空当前对话，开启全新会话。结束上一个完整任务后使用，避免旧上下文干扰新思路。</div></div>
+    <div class="cmd"><span class="badge">/compact</span><div class="desc">压缩当前对话，将关键信息提炼为摘要，释放上下文空间。适合在长周期任务中定期整理记忆。</div></div>
+    <div class="cmd"><span class="badge">/resume</span><div class="desc">恢复之前保存的会话，从历史记录中继续未完成的工作流。</div></div>
+    <div class="cmd"><span class="badge">/branch  /fork</span><div class="desc">基于当前对话分出新分支，用于尝试不同解法，同时保留原始讨论路径。</div></div>
+    <div class="cmd"><span class="badge">/rewind</span><div class="desc">回退对话及代码到历史节点，类似智能撤销，同时恢复文件改动。</div></div>
+    <div class="cmd"><span class="badge">/recap</span><div class="desc">生成会话一句摘要，快速回顾当前进度，方便间断后继续工作。</div></div>
+    <div class="cmd"><span class="badge">/btw</span><div class="desc">临时插入一个小问题，不干扰主要任务的上下文记忆。</div></div>
+    <div class="cmd"><span class="badge">/copy</span><div class="desc">复制 Claude 最近一条回复到剪贴板，支持指定复制更早的回复内容。</div></div>
+    <div class="cmd"><span class="badge">/export</span><div class="desc">将当前完整对话导出为纯文本文件，便于存档或外部共享。</div></div>
+    <div class="cmd"><span class="badge">/exit</span><div class="desc">安全退出 Claude Code 会话。</div></div>
+  </section>
+
+  <!-- 二、信息与诊断 -->
+  <section class="card" id="section-2">
+    <h2>🔍 二、信息与诊断</h2>
+    <div class="cmd"><span class="badge">/usage</span><div class="desc">查看 token 用量、费用预估和额度消耗详情，帮助把控成本。</div></div>
+    <div class="cmd"><span class="badge">/context</span><div class="desc">可视化当前上下文占用比例，智能提示是否需要执行 /compact。</div></div>
+    <div class="cmd"><span class="badge">/diff</span><div class="desc">打开交互式 diff 视图，精准审查 Claude 对代码做出的每一处修改。</div></div>
+    <div class="cmd"><span class="badge">/status</span><div class="desc">展示版本、激活模型、账户连接状态等环境信息。</div></div>
+    <div class="cmd"><span class="badge">/help</span><div class="desc">列出所有可用斜杠命令及简明描述，随时查阅。</div></div>
+    <div class="cmd"><span class="badge">/insights</span><div class="desc">生成个人使用分析报告，洞察习惯与优化潜力。</div></div>
+  </section>
+
+  <!-- 三、模型和模式控制 -->
+  <section class="card" id="section-3">
+    <h2>🧠 三、模型和模式控制</h2>
+    <div class="cmd"><span class="badge">/plan</span><div class="desc">进入规划模式，让 AI 先输出执行方案再实施，适合架构级改动或全栈重构。</div></div>
+    <div class="cmd"><span class="badge">/goal</span><div class="desc">定义完成条件，Claude 将持续工作直至达成目标，适合有明确终点的任务。</div></div>
+    <div class="cmd"><span class="badge">/model</span><div class="desc">动态切换底层 AI 模型，以适配不同复杂度场景。</div></div>
+    <div class="cmd"><span class="badge">/effort</span><div class="desc">调整思考深度档位（low → max），灵活平衡响应速度与推理质量。</div></div>
+    <div class="cmd"><span class="badge">/fast</span><div class="desc">开启快速响应模式，token 单价略高但适合交互式轻量迭代。</div></div>
+  </section>
+
+  <!-- 四、配置与扩展 -->
+  <section class="card" id="section-4">
+    <h2>⚙️ 四、配置与扩展</h2>
+    <div class="cmd"><span class="badge">/config</span><div class="desc">打开设置中心，调整主题、模型偏好、输出风格等个性选项。</div></div>
+    <div class="cmd"><span class="badge">/mcp</span><div class="desc">管理 MCP 服务器连接，拓展工具生态。</div></div>
+    <div class="cmd"><span class="badge">/skills</span><div class="desc">维护可复用的技能模板（自动化工作流），提升效率。</div></div>
+    <div class="cmd"><span class="badge">/plugin</span><div class="desc">插件管理系统，支持打包技能、主题及钩子。</div></div>
+  </section>
+
+  <!-- 五、代码审查 -->
+  <section class="card" id="section-5">
+    <h2>🔎 五、代码审查</h2>
+    <div class="cmd"><span class="badge">/review</span><div class="desc">审查当前分支对应的 Pull Request，支持指定 PR 编号进行深度分析。</div></div>
+    <div class="cmd"><span class="badge">/ultrareview</span><div class="desc">云端多代理深度审查，全面扫描潜在问题（高级额度模式）。</div></div>
+    <div class="cmd"><span class="badge">/simplify</span><div class="desc">智能审查最近修改文件，从复用性、质量与效率三方面直接优化代码。</div></div>
+  </section>
+
+  <!-- 六、子代理和并行 -->
+  <section class="card" id="section-6">
+    <h2>🤖 六、子代理和并行</h2>
+    <div class="cmd"><span class="badge">/agents</span><div class="desc">查看及配置子代理，支持分工协作执行复杂任务。</div></div>
+    <div class="cmd"><span class="badge">/tasks</span><div class="desc">管理当前会话中的后台并行任务，追踪执行状态。</div></div>
+    <div class="cmd"><span class="badge">/background</span><div class="desc">将当前会话移至后台运行，释放终端使用权。</div></div>
+    <div class="cmd"><span class="badge">/loop</span><div class="desc">按设定时间间隔循环执行任务，适用于持续集成/监控场景。</div></div>
+  </section>
+
+  <!-- 结尾说明卡片：仅保留使用指南核心内容 -->
+  <section class="card">
+    <h2>💡 使用指南</h2>
+    <p style="margin-top: 6px; color: var(--text-secondary);">
+      所有斜杠命令无需死记硬背——输入 <code>/</code> 即可触发智能搜索补全。绝大多数情况下，用自然语言描述你的需求，Claude Code 同样能自动匹配合适命令。
+    </p>
+  </section>
+
+  <!-- 页脚已完全移除标语文字 -->
+  <div class="footer"></div>
+</div>
+</body>
+</html>
