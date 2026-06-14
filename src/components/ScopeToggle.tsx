@@ -11,16 +11,16 @@ export default function ScopeToggle({ isGlobal, onToggle, projects, projectPath,
   return (
     <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16 }}>
       <button
-        className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
-        onClick={() => onToggle(false)}
-      >
-        项目级
-      </button>
-      <button
         className={isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
         onClick={() => onToggle(true)}
       >
         全局
+      </button>
+      <button
+        className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
+        onClick={() => onToggle(false)}
+      >
+        项目级
       </button>
       {!isGlobal && (
         <select

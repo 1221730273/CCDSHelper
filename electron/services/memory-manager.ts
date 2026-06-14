@@ -102,22 +102,37 @@ export function createMemory(
   writeMemoryIndex(memoryDir, existing)
 }
 
-/** 更新记忆（写文件 + 同步索引描述） */
+/** 更新记忆（写文件 + 同步索引描述），支持改名 */
 export function updateMemory(
-  isGlobal: boolean, name: string, description: string,
+  isGlobal: boolean, oldName: string, name: string, description: string,
   type: MemoryType, body: string, projectPath?: string
 ): void {
   if (!description || description.length < 2) {
     throw new Error('描述不能为空')
   }
+  if (!name || !NAME_REGEX.test(name)) {
+    throw new Error('记忆名称只能包含小写字母、数字、短横线（kebab-case）')
+  }
   const memoryDir = getMemoryDir(isGlobal, projectPath)
+
+  // 改名：删除旧文件
+  if (oldName !== name) {
+    const oldPath = join(memoryDir, `${oldName}.md`)
+    if (existsSync(oldPath)) unlinkSync(oldPath)
+  }
+
   writeMemoryFile(memoryDir, name, description, type, body)
 
   const existing = readMemoryIndex(memoryDir)
-  const idx = existing.findIndex(e => e.name === name)
-  if (idx >= 0) {
-    existing[idx].description = description
-  } else {
+  // 改名或原名称都在索引中更新/新增
+  const oldIdx = existing.findIndex(e => e.name === oldName)
+  const newIdx = existing.findIndex(e => e.name === name)
+  if (oldIdx >= 0 && oldName !== name) {
+    existing.splice(oldIdx, 1)
+  }
+  if (newIdx >= 0 && oldName === name) {
+    existing[newIdx].description = description
+  } else if (newIdx < 0) {
     existing.push({ name, description })
   }
   writeMemoryIndex(memoryDir, existing)

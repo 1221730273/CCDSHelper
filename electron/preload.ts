@@ -55,8 +55,8 @@ const electronAPI = {
     ipcRenderer.invoke('list-memories', isGlobal, projectPath),
   createMemory: (isGlobal: boolean, name: string, description: string, type: string, body: string, projectPath?: string) =>
     ipcRenderer.invoke('create-memory', isGlobal, name, description, type, body, projectPath),
-  updateMemory: (isGlobal: boolean, name: string, description: string, type: string, body: string, projectPath?: string) =>
-    ipcRenderer.invoke('update-memory', isGlobal, name, description, type, body, projectPath),
+  updateMemory: (isGlobal: boolean, oldName: string, name: string, description: string, type: string, body: string, projectPath?: string) =>
+    ipcRenderer.invoke('update-memory', isGlobal, oldName, name, description, type, body, projectPath),
   deleteMemory: (isGlobal: boolean, name: string, projectPath?: string) =>
     ipcRenderer.invoke('delete-memory', isGlobal, name, projectPath),
 

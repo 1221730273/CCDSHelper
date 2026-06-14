@@ -33,7 +33,18 @@ export interface SkillInfo {
 function getSkillsDir(isGlobal: boolean, projectPath?: string): string {
   if (isGlobal) return join(homedir(), '.claude', 'skills')
   if (!projectPath) throw new Error('项目路径未指定')
-  return join(projectPath, '.claude', 'skills')
+  const projectName = basename(projectPath)
+  const realDir = decodeProjectName(projectName)
+  return join(realDir, '.claude', 'skills')
+}
+
+/** 解码项目名 → 真实路径：D--User-work → D:\User\work */
+function decodeProjectName(name: string): string {
+  const idx = name.indexOf('--')
+  if (idx < 1) return name
+  const drive = name.slice(0, idx)
+  const rest = name.slice(idx + 2).replace(/-/g, '\\')
+  return drive + ':\\' + rest
 }
 
 /** 解析 YAML frontmatter (简化版，仅处理一级键值) */

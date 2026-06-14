@@ -132,6 +132,7 @@ export default function Sessions() {
       setSessions([])
       setProjectStats(null)
       setSelectedProject(null)
+      setFirstLoad(true)
       loadProjects(true)
     } else {
       showToast('删除失败: ' + (res.error || ''), 'error')

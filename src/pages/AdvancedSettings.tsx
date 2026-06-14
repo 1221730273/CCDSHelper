@@ -66,7 +66,7 @@ export default function AdvancedSettings() {
 // ════════════════════════════════════════════
 
 function PromptTab() {
-  const [isGlobal, setIsGlobal] = useState(false)
+  const [isGlobal, setIsGlobal] = useState(true)
   const [projectPath, setProjectPath] = useState('')
   const [projects, setProjects] = useState<{ name: string; path: string }[]>([])
   const [content, setContent] = useState('')
@@ -179,7 +179,7 @@ function PromptTab() {
 function HooksTab() {
   const { confirm } = useConfirm()
   const [hooks, setHooks] = useState<any[]>([])
-  const [isGlobal, setIsGlobal] = useState(false)
+  const [isGlobal, setIsGlobal] = useState(true)
   const [projectPath, setProjectPath] = useState('')
   const [isLocal, setIsLocal] = useState(false)
   const [projects, setProjects] = useState<{ name: string; path: string }[]>([])
@@ -333,8 +333,8 @@ function HooksTab() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           <button className={isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(true)}>全局</button>
+          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           {!isGlobal && (<>
             <select value={projectPath} onChange={e => setProjectPath(e.target.value)} onFocus={loadProjects} style={{ minWidth: 180 }}>
               <option value="">选择项目...</option>
@@ -684,7 +684,7 @@ function SkillsTab() {
   const { confirm } = useConfirm()
   const [skills, setSkills] = useState<any[]>([])
   const [refreshingSkills, setRefreshingSkills] = useState(false)
-  const [isGlobal, setIsGlobal] = useState(false)
+  const [isGlobal, setIsGlobal] = useState(true)
   const [projectPath, setProjectPath] = useState('')
   const [projects, setProjects] = useState<{ name: string; path: string }[]>([])
   const [showForm, setShowForm] = useState(false)
@@ -741,8 +741,8 @@ function SkillsTab() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           <button className={isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(true)}>全局</button>
+          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           {!isGlobal && (
             <select value={projectPath} onChange={e => setProjectPath(e.target.value)} onFocus={loadProjects} style={{ minWidth: 180 }}>
               <option value="">选择项目...</option>
@@ -1220,7 +1220,7 @@ function McpTab() {
 function StylesTab() {
   const [styles, setStyles] = useState<any[]>([])
   const [refreshingStyles, setRefreshingStyles] = useState(false)
-  const [isGlobal, setIsGlobal] = useState(false)
+  const [isGlobal, setIsGlobal] = useState(true)
   const [projectPath, setProjectPath] = useState('')
   const [projects, setProjects] = useState<{ name: string; path: string }[]>([])
   const [editName, setEditName] = useState('')
@@ -1261,8 +1261,8 @@ function StylesTab() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           <button className={isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(true)}>全局</button>
+          <button className={!isGlobal ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} onClick={() => setIsGlobal(false)}>项目级</button>
           {!isGlobal && (
             <select value={projectPath} onChange={e => setProjectPath(e.target.value)} onFocus={loadProjects} style={{ minWidth: 180 }}>
               <option value="">选择项目...</option>

@@ -6,7 +6,7 @@ import { MEMORY_TYPES } from '../utils/constants'
 
 export default function MemoryEditor() {
   const { confirm } = useConfirm()
-  const [isGlobal, setIsGlobal] = useState(false)
+  const [isGlobal, setIsGlobal] = useState(true)
   const [projectPath, setProjectPath] = useState('')
   const [projects, setProjects] = useState<{ name: string; path: string }[]>([])
   const [memories, setMemories] = useState<any[]>([])
@@ -15,6 +15,7 @@ export default function MemoryEditor() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', type: 'user', body: '' })
   const [editing, setEditing] = useState(false)
+  const [oldName, setOldName] = useState('')
   const [refreshing, setRefreshing] = useState(false)
 
   async function loadProjects() {
@@ -47,25 +48,35 @@ export default function MemoryEditor() {
 
   function handleEdit(m: any) {
     setForm({ name: m.name, description: m.description, type: m.type, body: m.content })
+    setOldName(m.name)
     setEditing(true)
     setShowForm(true)
   }
 
   async function handleSave() {
-    if (!form.name.trim() || !form.description.trim()) return
+    if (!form.name.trim() || !form.description.trim()) {
+      showToast('名称和描述不能为空', 'info')
+      return
+    }
+    let res: any
     if (editing) {
-      await window.electronAPI.updateMemory(
-        isGlobal, form.name, form.description, form.type, form.body,
+      res = await window.electronAPI.updateMemory(
+        isGlobal, oldName, form.name, form.description, form.type, form.body,
         isGlobal ? undefined : projectPath
       )
     } else {
-      await window.electronAPI.createMemory(
+      res = await window.electronAPI.createMemory(
         isGlobal, form.name, form.description, form.type, form.body,
         isGlobal ? undefined : projectPath
       )
     }
-    setShowForm(false)
-    loadMemories()
+    if (res.success) {
+      showToast(editing ? '记忆已更新' : '记忆已创建', 'success')
+      setShowForm(false)
+      loadMemories()
+    } else {
+      showToast('保存失败: ' + (res.error || '未知错误'), 'error')
+    }
   }
 
   async function handleDelete(name: string) {
@@ -119,7 +130,6 @@ export default function MemoryEditor() {
                 type="text"
                 value={form.name}
                 onChange={e => setForm({ ...form, name: e.target.value })}
-                disabled={editing}
                 placeholder="英文小写+短横线"
                 style={{ width: '100%' }}
               />

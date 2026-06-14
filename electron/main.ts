@@ -487,7 +487,7 @@ function decodeProjectName(name: string): string {
   const idx = name.indexOf('--')
   if (idx < 1) return name
   const drive = name.slice(0, idx)
-  const rest = name.slice(idx + 2).replace(/--/g, '\\')
+  const rest = name.slice(idx + 2).replace(/-/g, '\\')
   return `${drive}:\\${rest}`
 }
 
@@ -575,9 +575,9 @@ ipcMain.handle('create-memory', (_event, isGlobal: boolean, name: string, descri
   }
 })
 
-ipcMain.handle('update-memory', (_event, isGlobal: boolean, name: string, description: string, type: string, body: string, projectPath?: string) => {
+ipcMain.handle('update-memory', (_event, isGlobal: boolean, oldName: string, name: string, description: string, type: string, body: string, projectPath?: string) => {
   try {
-    updateMemory(isGlobal, name, description, type as any, body, projectPath)
+    updateMemory(isGlobal, oldName, name, description, type as any, body, projectPath)
     return { success: true }
   } catch (e: any) {
     return { success: false, error: e.message }

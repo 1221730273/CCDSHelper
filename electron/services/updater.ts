@@ -1,5 +1,5 @@
 import { execSync, exec } from 'child_process'
-import { existsSync, rmSync, renameSync, mkdirSync } from 'fs'
+import { existsSync, rmSync, renameSync, mkdirSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { homedir } from 'os'
 import { app } from 'electron'
@@ -175,30 +175,48 @@ function findExe(dir: string): string | null {
   return null
 }
 
-/** 清理环境变量（真正删除，而非设为空） */
-export function cleanupEnvVars(): { success: boolean; message: string } {
+/** 清理环境变量（真正删除，而非设为空）— 异步版，不阻塞主进程 */
+export async function cleanupEnvVars(): Promise<{ success: boolean; message: string }> {
   const vars = ['ANTHROPIC_MODEL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC']
   const cleaned: string[] = []
   const failed: string[] = []
   for (const v of vars) {
     try {
-      execSync(`reg delete HKCU\\Environment /V ${v} /F`, { encoding: 'utf-8', timeout: 3000 })
+      await new Promise<void>((resolve, reject) => {
+        exec(`reg delete HKCU\\Environment /V ${v} /F`, { timeout: 3000 }, (err) => {
+          if (err) reject(err)
+          else resolve()
+        })
+      })
       cleaned.push(v)
     } catch { failed.push(v) }
   }
+  // 广播环境变量变更
+  try {
+    await new Promise<void>((resolve) => {
+      exec('setx CCDS_HELPER_CLEANUP "1"', { timeout: 3000 }, () => {
+        exec(`reg delete HKCU\\Environment /V CCDS_HELPER_CLEANUP /F`, { timeout: 3000 }, () => resolve())
+      })
+    })
+  } catch {}
   return {
     success: failed.length === 0,
     message: failed.length === 0
       ? `已清理环境变量: ${cleaned.join(', ')}`
-      : `已清理: ${cleaned.join(', ')}；失败: ${failed.join(', ')}`
+      : `已清理: ${cleaned.join(', ')}；可能已不存在: ${failed.join(', ')}`
   }
 }
 
-/** 清理 PATH 中的 CCDS Helper 路径 */
-export function cleanupPath(): { success: boolean; message: string } {
+/** 清理 PATH 中的 CCDS Helper 路径 — 异步版 */
+export async function cleanupPath(): Promise<{ success: boolean; message: string }> {
   try {
     const appDir = app.isPackaged ? (process.resourcesPath || '') : join(__dirname, '..', '..')
-    const currentPath = execSync('powershell -Command "[System.Environment]::GetEnvironmentVariable(\'PATH\',\'User\')"', { encoding: 'utf-8', timeout: 5000 }).trim()
+    const currentPath = await new Promise<string>((resolve, reject) => {
+      exec('powershell -Command "[System.Environment]::GetEnvironmentVariable(\'PATH\',\'User\')"', { encoding: 'utf-8', timeout: 5000 }, (err, stdout) => {
+        if (err) reject(err)
+        else resolve(stdout.trim())
+      })
+    })
     const entries = currentPath.split(';').filter(e => e.trim())
     const cleaned = entries.filter(e => {
       const norm = e.trim().toLowerCase().replace(/\\+$/, '')
@@ -209,31 +227,60 @@ export function cleanupPath(): { success: boolean; message: string } {
       return { success: true, message: 'PATH 中未发现 CCDS Helper 路径，无需清理' }
     }
     const newPath = cleaned.join(';')
-    execSync(`powershell -Command "[System.Environment]::SetEnvironmentVariable('PATH', '${newPath.replace(/'/g, "''")}', 'User')"`, { encoding: 'utf-8', timeout: 5000 })
+    await new Promise<void>((resolve, reject) => {
+      exec(`powershell -Command "[System.Environment]::SetEnvironmentVariable('PATH', '${newPath.replace(/'/g, "''")}', 'User')"`, { timeout: 5000 }, (err) => {
+        if (err) reject(err)
+        else resolve()
+      })
+    })
     return { success: true, message: '已从 PATH 中移除 CCDS Helper 路径' }
   } catch (e: any) {
     return { success: false, message: e.message || 'PATH 清理失败' }
   }
 }
 
-/** 清理 .claude 目录 */
-export function cleanupClaudeDir(): { success: boolean; message: string } {
+/** 清理 .claude 目录 — 异步版，多重回退策略 */
+export async function cleanupClaudeDir(): Promise<{ success: boolean; message: string }> {
   const cd = join(homedir(), '.claude')
   if (!existsSync(cd)) return { success: true, message: '.claude 目录不存在，无需清理' }
+
+  // 策略1: PowerShell Remove-Item（处理长路径和只读文件更好）
   try {
-    // 先尝试同步删除
-    try { rmSync(cd, { recursive: true, force: true }) } catch {
-      // 回退用 robocopy 空目录覆盖再删除
-      const emptyDir = join(homedir(), '.claude-empty-tmp')
-      if (!existsSync(emptyDir)) mkdirSync(emptyDir, { recursive: true })
-      execSync(`robocopy "${emptyDir}" "${cd}" /MIR /R:3 /W:3`, { encoding: 'utf-8', timeout: 30000 })
-      rmSync(cd, { recursive: true, force: true })
-      try { rmSync(emptyDir, { recursive: true, force: true }) } catch {}
-    }
-    return { success: true, message: '.claude 目录已清理' }
-  } catch (e: any) {
-    return { success: false, message: e.message || '清理 .claude 目录失败' }
+    await new Promise<void>((resolve, reject) => {
+      exec(`powershell -Command "Remove-Item -LiteralPath '\\\\?\\${cd}' -Force -Recurse -ErrorAction Stop"`, { timeout: 30000 }, (err) => {
+        if (err) reject(err)
+        else resolve()
+      })
+    })
+    if (!existsSync(cd)) return { success: true, message: '.claude 目录已清理' }
+  } catch { /* 继续回退策略 */ }
+
+  // 策略2: robocopy 空目录覆盖（处理顽固的文件锁定）
+  try {
+    const emptyDir = join(homedir(), '.claude-empty-tmp')
+    try { rmSync(emptyDir, { recursive: true, force: true }) } catch {}
+    if (!existsSync(emptyDir)) mkdirSync(emptyDir, { recursive: true })
+    await new Promise<void>((resolve) => {
+      exec(`robocopy "${emptyDir}" "${cd}" /MIR /R:2 /W:1 /NP /NFL /NDL`, { timeout: 60000 }, () => resolve())
+    })
+    rmSync(cd, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 })
+    try { rmSync(emptyDir, { recursive: true, force: true }) } catch {}
+    if (!existsSync(cd)) return { success: true, message: '.claude 目录已清理' }
+  } catch { /* 继续 */ }
+
+  // 检查残留
+  if (existsSync(cd)) {
+    try {
+      const remaining = readdirSync(cd, { recursive: true })
+      const fileList = remaining.slice(0, 20).join(', ')
+      return {
+        success: false,
+        message: `.claude 目录未完全清理，残留 ${remaining.length} 个文件/目录${remaining.length > 0 ? '，如: ' + fileList : ''}。请手动删除 ${cd}`
+      }
+    } catch {}
+    return { success: false, message: `.claude 目录未完全清理，请手动删除: ${cd}` }
   }
+  return { success: true, message: '.claude 目录已清理' }
 }
 
 /** 清理 claude.exe（扫描所有可能位置） */
@@ -293,13 +340,13 @@ export function cleanupClaudeExe(): { success: boolean; message: string } {
 }
 
 /** 旧卸载函数（保留兼容，调用新的分步函数） */
-export function uninstallClaude(): { success: boolean; message: string } {
+export async function uninstallClaude(): Promise<{ success: boolean; message: string }> {
   const results: string[] = []
-  const r1 = cleanupClaudeDir()
+  const r1 = await cleanupClaudeDir()
   results.push(r1.message)
-  const r2 = cleanupEnvVars()
+  const r2 = await cleanupEnvVars()
   results.push(r2.message)
-  const r3 = cleanupPath()
+  const r3 = await cleanupPath()
   results.push(r3.message)
   const r4 = cleanupClaudeExe()
   results.push(r4.message)

@@ -25,7 +25,7 @@ interface ElectronAPI {
   deleteClaudeMd: (isGlobal: boolean, projectPath?: string) => Promise<{ success: boolean; error?: string }>
   listMemories: (isGlobal: boolean, projectPath?: string) => Promise<{ success: boolean; memories?: any[]; error?: string }>
   createMemory: (isGlobal: boolean, name: string, description: string, type: string, body: string, projectPath?: string) => Promise<{ success: boolean; error?: string }>
-  updateMemory: (isGlobal: boolean, name: string, description: string, type: string, body: string, projectPath?: string) => Promise<{ success: boolean; error?: string }>
+  updateMemory: (isGlobal: boolean, oldName: string, name: string, description: string, type: string, body: string, projectPath?: string) => Promise<{ success: boolean; error?: string }>
   deleteMemory: (isGlobal: boolean, name: string, projectPath?: string) => Promise<{ success: boolean; error?: string }>
   listHooks: (isGlobal: boolean, projectPath?: string, local?: boolean) => Promise<{ success: boolean; hooks?: any[]; error?: string }>
   setupPermissionHooks: () => Promise<{ success: boolean; hooksDir?: string; error?: string }>
