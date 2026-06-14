@@ -20,7 +20,7 @@ import { listMcpServers, addMcpServer, removeMcpServer } from './services/mcp-ma
 import { runDiagnostics } from './services/diagnostics'
 import { createBackup, exportBackup, restoreBackup, listBackups, deleteBackup, getClaudeDirSize, getClaudeContents } from './services/backup'
 import { getTerminalPref, setTerminalPref } from './services/app-settings'
-import { getCurrentVersion, getLatestVersion, downloadAndUpdate, uninstallClaude, cleanupEnvVars, cleanupPath, cleanupClaudeDir, cleanupClaudeExe } from './services/updater'
+import { getCurrentVersion, getLatestVersion, downloadAndUpdate, uninstallClaude, cleanupEnvVars, cleanupPath, cleanupClaudeDir, cleanupClaudeExe, checkNetworkAccess, cancelUpdate } from './services/updater'
 import { getCloseToTray, setCloseToTray as setCfgCloseToTray, loadConfig } from './services/config-manager'
 import { createTerminal, writeToTerminal, resizeTerminal, restartInDir, getTerminalState, setPendingResume, killTerminal } from './services/terminal'
 import { getCurrentModel, setModel, getApiKey, setApiKey, readSettings, writeSettings } from './services/settings-manager'
@@ -1040,8 +1040,17 @@ ipcMain.handle('get-pending-terminal-dir', () => {
 // 更新/卸载
 ipcMain.handle('get-claude-versions', async () => {
   const current = getCurrentVersion()
-  const latest = await getLatestVersion()
-  return { current, latest }
+  const { version: latest, networkError, errorDetail } = await getLatestVersion()
+  return { current, latest, networkError, errorDetail: errorDetail || '' }
+})
+
+ipcMain.handle('check-network', async () => {
+  return checkNetworkAccess()
+})
+
+ipcMain.handle('cancel-update', () => {
+  cancelUpdate()
+  return { success: true }
 })
 
 ipcMain.handle('update-claude', async () => {

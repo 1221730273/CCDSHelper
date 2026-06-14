@@ -68,8 +68,10 @@ interface ElectronAPI {
   getAppSettings: () => Promise<{ closeToTray: boolean }>
   setCloseToTray: (enable: boolean) => Promise<{ success: boolean }>
   createClaudeShortcut: () => Promise<{ success: boolean; path?: string; existed?: boolean; error?: string }>
-  getClaudeVersions: () => Promise<{ current: string; latest: string }>
-  updateClaude: () => Promise<{ success: boolean; message: string }>
+  getClaudeVersions: () => Promise<{ current: string; latest: string; networkError: boolean; errorDetail?: string }>
+  updateClaude: () => Promise<{ success: boolean; message: string; version?: string }>
+  checkNetwork: () => Promise<boolean>
+  cancelUpdate: () => Promise<{ success: boolean }>
   uninstallClaude: () => Promise<{ success: boolean; message: string }>
   cleanupEnvVars: () => Promise<{ success: boolean; message: string }>
   cleanupClaudeDir: () => Promise<{ success: boolean; message: string }>

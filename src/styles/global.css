@@ -148,3 +148,8 @@ input:focus, textarea:focus, select:focus {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+@keyframes slide {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}
