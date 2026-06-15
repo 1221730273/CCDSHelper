@@ -628,13 +628,15 @@ ipcMain.handle('setup-permission-hooks', () => {
     let preGroup = settings.hooks['PreToolUse'].find((g: any) =>
       (g.matcher || '') === '' || (g.matcher || '').includes('Bash'))
     if (!preGroup) {
-      preGroup = { matcher: 'Bash|Edit|Write|NotebookEdit|Read|Agent|WebFetch|PowerShell|Update', hooks: [] }
+      preGroup = { matcher: 'Bash|Edit|Write|PowerShell|WebSearch|NotebookEdit|WebFetch', hooks: [] }
       settings.hooks['PreToolUse'].push(preGroup)
     } else {
-      // 确保 matcher 包含 PowerShell 和 Update
+      // 确保 matcher 包含可能缺失的工具
       let m = preGroup.matcher || ''
       if (!m.includes('PowerShell')) m += '|PowerShell'
-      if (!m.includes('Update')) m += '|Update'
+      if (!m.includes('WebSearch')) m += '|WebSearch'
+      if (!m.includes('NotebookEdit')) m += '|NotebookEdit'
+      if (!m.includes('WebFetch')) m += '|WebFetch'
       preGroup.matcher = m
     }
     const preExists = preGroup.hooks.some((h: any) =>
