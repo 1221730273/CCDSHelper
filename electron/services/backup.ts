@@ -1,10 +1,25 @@
 import { execSync, exec } from 'child_process'
-import { existsSync, mkdirSync, statSync, readdirSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, statSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { join, basename } from 'path'
 import { homedir } from 'os'
 import { app } from 'electron'
 
 const CLAUDE_DIR = join(homedir(), '.claude')
+
+/** 强制关闭 claude.exe 及其子进程 */
+function killClaudeProcesses(): void {
+  // 先杀 claude.exe（含子进程）
+  try {
+    execSync('taskkill /F /IM claude.exe /T', { stdio: 'pipe', timeout: 15000 })
+  } catch { /* 进程不存在则跳过 */ }
+  // 再试一次无扩展名
+  try {
+    execSync('taskkill /F /IM "claude" /T', { stdio: 'pipe', timeout: 5000 })
+  } catch { /* skip */ }
+  // 等待 Windows 释放文件句柄
+  const waitUntil = Date.now() + 3000
+  while (Date.now() < waitUntil) { /* spin */ }
+}
 
 /** 获取备份目录 */
 function getBackupDir(): string {
@@ -79,7 +94,7 @@ export function listBackups(): { name: string; size: number; time: string }[] {
   } catch { return [] }
 }
 
-/** 创建备份到备份目录（异步，支持自定义名称） */
+/** 创建备份到备份目录（异步，写 .ps1 文件执行，确保 stderr 被捕获） */
 export function createBackup(customName?: string): Promise<{ success: boolean; path?: string; size?: number; message?: string }> {
   return new Promise((resolve) => {
     if (!existsSync(CLAUDE_DIR)) return resolve({ success: false, message: '.claude 目录不存在' })
@@ -87,15 +102,41 @@ export function createBackup(customName?: string): Promise<{ success: boolean; p
     const dest = join(dir, customName
       ? `${customName.replace(/[<>:"/\\|?*]/g, '_')}.zip`
       : `claude-backup-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString(36)}.zip`)
-    exec(`powershell -Command "Compress-Archive -Path '${CLAUDE_DIR}' -DestinationPath '${dest}' -Force"`, { timeout: 180000 }, (err: any) => {
-      if (err) resolve({ success: false, message: err.stderr || err.message || '备份失败' })
-      else {
-        try {
-          const s = statSync(dest)
-          resolve({ success: true, path: dest, size: Math.round(s.size / 1048576 * 10) / 10 })
-        } catch (e: any) {
-          resolve({ success: false, message: e.message })
-        }
+
+    // 先删除可能存在的残留文件
+    if (existsSync(dest)) {
+      try { rmSync(dest) } catch {}
+    }
+
+    // 写入临时 .ps1，确保错误被正确捕获（-File 比 -Command 对 stderr 更可靠）
+    const ps1Path = join(dir, '.backup-temp.ps1')
+    const ps1Content = `$ErrorActionPreference = 'Stop'
+try {
+  Compress-Archive -LiteralPath '${CLAUDE_DIR}' -DestinationPath '${dest}' -CompressionLevel Fastest -Force
+  if (-not (Test-Path '${dest}')) { throw '压缩后文件未生成' }
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}`
+    writeFileSync(ps1Path, ps1Content, 'utf-8')
+
+    exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${ps1Path}"`, { timeout: 600000 }, (err: any, _stdout: string, stderr: string) => {
+      // 清理临时脚本
+      try { rmSync(ps1Path) } catch {}
+
+      if (err) {
+        const msg = stderr?.trim() || err.message || '备份失败'
+        try { rmSync(dest, { force: true }) } catch {}
+        return resolve({ success: false, message: msg })
+      }
+      if (!existsSync(dest)) {
+        return resolve({ success: false, message: `备份文件未生成，可能磁盘空间不足或权限不足: ${dest}` })
+      }
+      try {
+        const s = statSync(dest)
+        resolve({ success: true, path: dest, size: Math.round(s.size / 1048576 * 10) / 10 })
+      } catch (e: any) {
+        resolve({ success: false, message: `备份文件读取失败: ${e.message}` })
       }
     })
   })
@@ -118,7 +159,7 @@ function rmSyncRetry(dir: string, retries = 5): void {
   throw new Error(`无法删除目录: ${dir}`)
 }
 
-/** 从指定备份文件还原（异步，不阻塞 UI） */
+/** 从指定备份文件自动还原（关 claude → 解压 → 替换 .claude） */
 export function restoreBackup(filename: string): Promise<{ success: boolean; message: string }> {
   return new Promise((resolve) => {
     const zipPath = join(getBackupDir(), filename)
@@ -126,37 +167,49 @@ export function restoreBackup(filename: string): Promise<{ success: boolean; mes
     const tmpDir = join(homedir(), '.claude-restore-tmp')
 
     // 清理临时目录
-    if (existsSync(tmpDir)) rmSyncRetry(tmpDir)
+    if (existsSync(tmpDir)) {
+      try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
+    }
 
-    // 异步解压
+    // ① 异步解压备份
     exec(`powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${tmpDir}' -Force"`, { timeout: 120000 }, (err) => {
       if (err) {
-        try { rmSyncRetry(tmpDir) } catch {}
+        try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
         return resolve({ success: false, message: '解压失败: ' + (err.message || '') })
       }
+
       const extracted = join(tmpDir, '.claude')
       if (!existsSync(extracted)) {
-        try { rmSyncRetry(tmpDir) } catch {}
-        return resolve({ success: false, message: '备份文件格式不正确' })
+        try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
+        return resolve({ success: false, message: '备份文件格式不正确（缺少 .claude 目录）' })
       }
 
-      // 删除旧的 .claude
-      try { rmSyncRetry(CLAUDE_DIR) } catch {}
+      // ② 关闭 claude.exe 以避免文件被占用
+      killClaudeProcesses()
 
-      // 异步移动
+      // ③ 删除旧的 .claude（带重试）
+      if (existsSync(CLAUDE_DIR)) {
+        try {
+          rmSyncRetry(CLAUDE_DIR)
+        } catch (e: any) {
+          try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
+          return resolve({ success: false, message: `无法删除旧的 .claude 目录，请手动关闭所有相关进程后重试: ${e.message || ''}` })
+        }
+      }
+
+      // ④ 把解压出来的 .claude 移动到用户目录
       const moveCmd = `powershell -Command "Move-Item -Force '${extracted}' '${CLAUDE_DIR}'"`
       exec(moveCmd, { timeout: 60000 }, (moveErr) => {
         if (moveErr) {
-          // robocopy 回退
+          // roycopy 回退（跨设备 / 权限问题时用）
           exec(`robocopy "${extracted}" "${CLAUDE_DIR}" /E /MOVE /R:3 /W:3`, { timeout: 60000 }, () => {
-            try { rmSyncRetry(tmpDir) } catch {}
-            // robocopy 返回非零但可能成功
+            try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
             resolve({ success: existsSync(CLAUDE_DIR), message: '还原完成（robocopy）' })
           })
           return
         }
-        try { rmSyncRetry(tmpDir) } catch {}
-        resolve({ success: true, message: '还原完成，请重启 Claude Code' })
+        try { rmSync(tmpDir, { recursive: true, force: true }) } catch {}
+        resolve({ success: true, message: '还原完成，Claude Code 数据已替换' })
       })
     })
   })
